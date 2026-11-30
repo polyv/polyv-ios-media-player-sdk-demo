@@ -17,6 +17,7 @@
 #import <PLVTimer.h>
 #import "PLVMediaPlayerConst.h"
 #import "PLVMediaKnowledgeListView.h"
+#import "PLVMediaPlayerStepSeekController.h"
 
 
 /// UI View Hierarchy
@@ -42,6 +43,8 @@ PLVMediaPlayerContentScaleViewDelegate
 
 ///弹幕管理
 @property (nonatomic, strong) PLVVodDanmuManager *danmuManager;
+/// 快进/快退步进定位控制器
+@property (nonatomic, strong) PLVMediaPlayerStepSeekController *stepSeekController;
 
 @end
 
@@ -49,6 +52,8 @@ PLVMediaPlayerContentScaleViewDelegate
 
 #pragma mark 【Life Cycle】
 - (void)dealloc{
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [self.stepSeekController clearStepSeek];
     [self.player clearPlayer];
     [self.marqueeView stop];
     [self.playbackTimer cancel];
@@ -79,15 +84,29 @@ PLVMediaPlayerContentScaleViewDelegate
     [self.player setupDisplaySuperview:self.contentScaleView];
     
     // 添加 播放器皮肤
+    self.mediaSkinContainer.mediaPlayerState = self.mediaPlayerState;
     [self.view addSubview:self.mediaSkinContainer];
     
     // 根据业务需要进行配置
     // 广告、片头
 //    self.player.enableAd = YES;
 //    self.player.enableTeaser = YES;
+    // 中央快进退按钮布局，默认关闭，按需手动开启
+//    [self setSeekButtonsEnabled:YES];
+//    [self setSeekStepSeconds:15];
     
     // seek 类型 精准seek
     self.player.seekType = PLVVodMediaPlaySeekTypePrecise;
+
+    // 监听片头/广告状态变更，用于同步中央快进退显隐
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleAuxiliaryStateDidChange:)
+                                                 name:PLVVodMediaPlayerTeaserStateDidChangeNotification
+                                               object:self.player];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleAuxiliaryStateDidChange:)
+                                                 name:PLVVodMediaPlayerAdStateDidChangeNotification
+                                               object:self.player];
     
     // 设置新版跑马灯（2.0）
     [self initMarqueeView];
@@ -324,6 +343,32 @@ PLVMediaPlayerContentScaleViewDelegate
     return _subtitleModule;
 }
 
+- (PLVMediaPlayerStepSeekController *)stepSeekController {
+    if (!_stepSeekController) {
+        _stepSeekController = [[PLVMediaPlayerStepSeekController alloc] init];
+    }
+    return _stepSeekController;
+}
+
+- (void)handleAuxiliaryStateDidChange:(NSNotification *)notification {
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (!strongSelf) {
+            return;
+        }
+        BOOL teaserActive = (strongSelf.player.teaserState == PLVVodMediaAssetStateLoading ||
+                             strongSelf.player.teaserState == PLVVodMediaAssetStatePlaying);
+        BOOL adActive = (strongSelf.player.adPlayer.state == PLVVodMediaAssetStateLoading ||
+                         strongSelf.player.adPlayer.state == PLVVodMediaAssetStatePlaying);
+        strongSelf.mediaPlayerState.isAuxiliaryPlaying = (teaserActive || adActive);
+        if (strongSelf.mediaPlayerState.isAuxiliaryPlaying) {
+            [strongSelf.stepSeekController clearStepSeek];
+        }
+        [strongSelf.mediaSkinContainer refreshStepSeekUI];
+    });
+}
+
 #pragma mark [Private Method]
 // 跑马灯播放控制
 - (void)marqueeControlWithState:(PLVPlaybackState )playState{
@@ -339,6 +384,9 @@ PLVMediaPlayerContentScaleViewDelegate
 
 #pragma mark 【Public Method】
 - (void)playWithVid:(NSString *)vid{
+    [self.stepSeekController clearStepSeek];
+    self.mediaPlayerState.isPlayerPrepared = NO;
+    [self.mediaSkinContainer refreshStepSeekUI];
     self.vid = vid;
     if ([PLVVodMediaVideo isVideoCached:self.vid]){
         // 获取离线视频信息
@@ -399,6 +447,47 @@ PLVMediaPlayerContentScaleViewDelegate
 - (void)updateVideoSubtile{
     [self.subtitleModule updateSubtitleWithName:self.mediaPlayerState.subtitleConfig.selectedSubtitleKey
                                            show:self.mediaPlayerState.subtitleConfig.subtitlesEnabled];
+}
+
+- (void)setSeekButtonsEnabled:(BOOL)enabled {
+    self.mediaPlayerState.seekButtonsEnabled = enabled;
+    if (!enabled) {
+        [self.stepSeekController clearStepSeek];
+    }
+    self.mediaSkinContainer.mediaPlayerState = self.mediaPlayerState;
+    [self.mediaSkinContainer refreshStepSeekUI];
+}
+
+- (void)setSeekStepSeconds:(NSInteger)seconds {
+    self.mediaPlayerState.seekStepSeconds = seconds;
+    self.mediaSkinContainer.mediaPlayerState = self.mediaPlayerState;
+    [self.mediaSkinContainer refreshStepSeekUI];
+}
+
+- (void)seekByStepForward:(BOOL)forward {
+    if (!self.mediaPlayerState.seekButtonsEnabled) {
+        return;
+    }
+    if (!self.mediaPlayerState.isPlayerPrepared || self.mediaPlayerState.isAuxiliaryPlaying) {
+        return;
+    }
+    if (self.player.playbackState == PLVPlaybackStateStopped) {
+        return;
+    }
+    NSTimeInterval duration = self.player.duration > 0 ? self.player.duration : self.mediaPlayerState.duration;
+    if (duration <= 0) {
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self.stepSeekController seekByStepForward:forward
+                           currentTimeProvider:^NSTimeInterval {
+        return weakSelf.player.currentPlaybackTime;
+    }
+                                      duration:duration
+                                   stepSeconds:self.mediaPlayerState.seekStepSeconds
+                                   seekHandler:^(NSTimeInterval targetTime) {
+        [weakSelf.player seekToTime:targetTime];
+    }];
 }
 
 #pragma mark 【Syn Method  同步 player、mediaState、mediaSkinContainer 之间的数据】
@@ -521,7 +610,7 @@ PLVMediaPlayerContentScaleViewDelegate
     self.mediaSkinContainer.frame = self.view.bounds;
     
     // 根据横竖屏启用/禁用缩放
-    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscapeInView:self.view];
     
     // 切换到竖屏时重置缩放（横屏时不重置，保持缩放状态）
     if (!isFullScreen && self.contentScaleView.currentScale != 1.0) {
@@ -539,8 +628,7 @@ PLVMediaPlayerContentScaleViewDelegate
         [self.player stopPictureInPicture];
     } else { // 启动 画中画
         // 横屏状态，需要先返回竖屏状态
-        UIInterfaceOrientation interfaceOrientation = [UIApplication sharedApplication].statusBarOrientation;
-        if (UIInterfaceOrientationIsLandscape(interfaceOrientation)) {
+        if ([PLVVodMediaOrientationUtil isLandscapeInView:self.view]) {
             [PLVVodMediaOrientationUtil changeUIOrientation:UIDeviceOrientationPortrait];
         }
         [self.player startPictureInPicture];
@@ -557,7 +645,7 @@ PLVMediaPlayerContentScaleViewDelegate
 
 /// 返回 按钮事件 处理
 - (void)mediaPlayerSkinContainerView_BackEvent:(PLVVodMediaPlayerSkinContainerView *)skinContainer{
-    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscapeInView:self.view];
     if (isFullScreen) { // 横向-全屏
         // 切换到 竖向-半屏
         [self changeToProtrait];
@@ -610,15 +698,27 @@ PLVMediaPlayerContentScaleViewDelegate
 
 /// 进度面板 手势事件 处理
 - (void)mediaPlayerSkinContainerview_ProgressViewPan:(PLVVodMediaPlayerSkinContainerView *)skinContainer scrubTime:(NSTimeInterval)scrubTime{
+    [self.stepSeekController clearStepSeek];
     [self.player seekToTime:scrubTime];
     [self.player play];
 }
 
 /// 进度条 拖动事件 处理
 - (void)mediaPlayerSkinContainerView_SliderDragEnd:(PLVVodMediaPlayerSkinContainerView *)skinContainer sliderValue:(CGFloat)sliderValue{
+    [self.stepSeekController clearStepSeek];
     NSTimeInterval currentTime = self.player.duration * sliderValue;
     [self.player seekToTime:currentTime];
     [self.player play];
+}
+
+/// 中央快进/快退按钮点击
+- (void)mediaPlayerSkinContainerView_StepSeek:(PLVVodMediaPlayerSkinContainerView *)skinContainer forward:(BOOL)forward {
+    [self seekByStepForward:forward];
+}
+
+/// 手动拖动进度条或滑动进度面板开始
+- (void)mediaPlayerSkinContainerView_DidBeginManualSeek:(PLVVodMediaPlayerSkinContainerView *)skinContainer {
+    [self.stepSeekController clearStepSeek];
 }
 
 /// 横屏 字幕选中事件
@@ -693,6 +793,8 @@ PLVMediaPlayerContentScaleViewDelegate
 /// 播放器 已准备好播放
 - (void)plvMediaPlayerCore:(PLVMediaPlayerCore *)player playerIsPreparedToPlay:(BOOL)prepared{
     NSLog(@"%@", NSStringFromSelector(_cmd));
+    self.mediaPlayerState.isPlayerPrepared = prepared;
+    [self.mediaSkinContainer refreshStepSeekUI];
     // 同步播放速率
     [self synPlayRate:self.mediaPlayerState.curPlayRate];
     
@@ -735,6 +837,11 @@ PLVMediaPlayerContentScaleViewDelegate
 
 /// 播放器 播放结束
 - (void)plvMediaPlayerCore:(PLVMediaPlayerCore *)player playerPlaybackDidFinish:(PLVPlayerFinishReason)finishReson{
+    [self.stepSeekController clearStepSeek];
+    if (finishReson == PLVPlayerFinishReasonPlaybackError) {
+        self.mediaPlayerState.isPlayerPrepared = NO;
+    }
+    [self.mediaSkinContainer refreshStepSeekUI];
     if (PLVPlayerFinishReasonPlaybackEnded == finishReson){
         if (self.mediaAreaVcDelegate && [self.mediaAreaVcDelegate respondsToSelector:@selector(vodMediaAreaVC_PlayFinishEvent:)]){
             [self.mediaAreaVcDelegate vodMediaAreaVC_PlayFinishEvent:self];
@@ -816,6 +923,9 @@ PLVMediaPlayerContentScaleViewDelegate
 ///  播放器播放错误回调
 - (void)PLVVodMediaPlayer:(PLVVodMediaPlayer *)vodMediaPlayer loadMainPlayerFailureWithError:(NSError *)error{
     dispatch_async(dispatch_get_main_queue(), ^{
+        [self.stepSeekController clearStepSeek];
+        self.mediaPlayerState.isPlayerPrepared = NO;
+        [self.mediaSkinContainer refreshStepSeekUI];
         NSLog(@"%@", error);
     });
 }

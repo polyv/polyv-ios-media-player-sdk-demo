@@ -30,6 +30,7 @@ UICollectionViewDelegateFlowLayout
 @property (nonatomic, assign) BOOL isLoadingMore;
 @property (nonatomic, assign) BOOL noMoreData;
 @property (nonatomic, assign) NSInteger changeToRow;
+@property (nonatomic, copy, nullable) NSIndexPath *fullscreenIndexPath;
 
 @end
 
@@ -59,6 +60,7 @@ UICollectionViewDelegateFlowLayout
         _collectionView.backgroundColor = [UIColor colorWithRed:32/255.0 green:38/255.0 blue:57.0/255.0 alpha:1.0];
         _collectionView.indicatorStyle = UIScrollViewIndicatorStyleWhite;
         _collectionView.contentInset = UIEdgeInsetsZero;
+        _collectionView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         _collectionView.pagingEnabled = YES;
         _collectionView.delegate = self;
         
@@ -111,6 +113,7 @@ UICollectionViewDelegateFlowLayout
 }
 
 - (void)layoutSubviews {
+    [super layoutSubviews];
     self.collectionView.frame = self.bounds;
 }
 
@@ -123,12 +126,44 @@ UICollectionViewDelegateFlowLayout
     return nil;
 }
 
+- (void)pinPageForFullscreenAtIndexPath:(NSIndexPath *)indexPath {
+    if (self.fullscreenIndexPath) {
+        return;
+    }
+    self.fullscreenIndexPath = indexPath;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(didStopScroll) object:nil];
+}
+
+- (void)restorePinnedPage {
+    NSIndexPath *indexPath = self.fullscreenIndexPath;
+    if (!indexPath || CGRectIsEmpty(self.bounds)) {
+        return;
+    }
+
+    [self layoutIfNeeded];
+    UICollectionView *collectionView = self.collectionView;
+    [collectionView.collectionViewLayout invalidateLayout];
+    [collectionView layoutIfNeeded];
+    if (indexPath.section < collectionView.numberOfSections &&
+        indexPath.item < [collectionView numberOfItemsInSection:indexPath.section]) {
+        [collectionView scrollToItemAtIndexPath:indexPath atScrollPosition:UICollectionViewScrollPositionTop animated:NO];
+        [collectionView layoutIfNeeded];
+        PLVVodMediaFeedItemView *cell = (PLVVodMediaFeedItemView *)[collectionView cellForItemAtIndexPath:indexPath];
+        UIView<PLVVodMediaFeedItemCustomViewDelegate> *contentView = cell.customContentView;
+        if (contentView && contentView.superview != cell.contentView) {
+            [cell setCustomContentView:contentView];
+        }
+    }
+    self.fullscreenIndexPath = nil;
+}
+
 - (void)clear {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(didStopScroll) object:nil];
     
     _collectionView.dataSource = nil;
     _collectionView.delegate = nil;
     _activeFeedItemView = nil;
+    _fullscreenIndexPath = nil;
     
     [_feedItemCustomViewDict removeAllObjects];
     _feedItemCustomViewDict = nil;
@@ -195,7 +230,9 @@ UICollectionViewDelegateFlowLayout
 
 - (void)collectionView:(UICollectionView *)collectionView didEndDisplayingCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
     // 如果并未切入新的视频，则不停止
-    if (self.activeFeedItemView && self.changeToRow != indexPath.row) {
+    PLVVodMediaFeedItemView *feedCell = (PLVVodMediaFeedItemView *)cell;
+    if (!self.fullscreenIndexPath && self.activeFeedItemView &&
+        self.activeFeedItemView == feedCell.customContentView && self.changeToRow != indexPath.row) {
         [self.activeFeedItemView setActive:NO];
     }
 }
@@ -260,6 +297,9 @@ UICollectionViewDelegateFlowLayout
 #pragma mark UIScrollViewDelegate
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    if (self.fullscreenIndexPath) {
+        return;
+    }
     NSLog(@"%@", NSStringFromSelector(_cmd));
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(didStopScroll) object:nil];
     [self performSelector:@selector(didStopScroll) withObject:nil afterDelay:0.3];
@@ -284,6 +324,9 @@ UICollectionViewDelegateFlowLayout
 #pragma mark - [ Event ]
 
 - (void)didStopScroll {
+    if (self.fullscreenIndexPath || CGRectGetHeight(self.collectionView.bounds) < 1) {
+        return;
+    }
     NSLog(@"xyj debug - didStopScroll: visibleCell %@", self.collectionView.visibleCells);
     if(self.collectionView.visibleCells.count >= 2 || self.noMoreData){
         // 调整ContentOffset

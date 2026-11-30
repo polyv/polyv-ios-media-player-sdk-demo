@@ -24,6 +24,7 @@
 
 - (void)layoutSubviews{
     [self updateUI];
+    [self layoutStepSeekView];
 }
 
 #pragma mark 【UI setup & update】
@@ -159,7 +160,27 @@
     self.durationLabel.frame = CGRectMake(CGRectGetMaxX(self.diagonalsLabel.frame), CGRectGetMinY(self.currentTimeLabel.frame), timeLabelWidth, commonHeight);
 }
 
+- (void)setSeekButtonsEnabled:(BOOL)seekButtonsEnabled {
+    BOOL wasEnabled = self.seekButtonsEnabled;
+    [super setSeekButtonsEnabled:seekButtonsEnabled];
+    if (seekButtonsEnabled) {
+        self.playButton.hidden = YES;
+    } else if (wasEnabled) {
+        self.playButton.hidden = self.playButton.selected;
+        if (!self.isSkinShowing) {
+            [self controlsSwitchShowStatusWithAnimation:YES];
+        }
+        [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(controlsSwitchHideStatus) object:nil];
+    }
+}
+
 - (void)setPlayButtonWithPlaying:(BOOL)playing{
+    self.stepSeekView.playing = playing;
+    if (self.seekButtonsEnabled) {
+        self.playButton.hidden = YES;
+        self.playButton.selected = playing;
+        return;
+    }
     if (playing){
         self.playButton.hidden = YES;
         self.playButton.selected = YES;

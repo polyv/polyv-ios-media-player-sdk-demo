@@ -158,7 +158,7 @@ PLVMediaPlayerSkinOutMoreViewDelegate
 
 /// 更新 播放器皮肤 —— 触发 竖向-半屏皮肤 和 横向-全屏皮肤 的切换
 - (void)updateUIForOrientation{
-    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscapeInView:self.view];
     if (isFullScreen){ // 横向-全屏
         self.vodMediaAreaVC.view.frame = CGRectMake(0, 0, self.view.bounds.size.width, self.view.bounds.size.height);
     } else { // 竖向-半屏
@@ -373,7 +373,7 @@ PLVMediaPlayerSkinOutMoreViewDelegate
 
 - (void)pushToDownloadCenter:(NSInteger )selectIndex{
     // 竖屏模式才跳转
-    if (![PLVVodMediaOrientationUtil isLandscape]){
+    if (![PLVVodMediaOrientationUtil isLandscapeInView:self.view]){
         PLVDownloadCenterViewController *center = [[PLVDownloadCenterViewController alloc] init];
         center.selectedIndex = selectIndex;
         [self.navigationController pushViewController:center animated:YES];

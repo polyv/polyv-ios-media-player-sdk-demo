@@ -105,41 +105,52 @@
 #pragma mark [public]
 
 - (void)updateDownloadState:(PLVVodDownloadState)downloadState{
-    dispatch_async(dispatch_get_main_queue(), ^{
-        switch (downloadState) {
-            case PLVVodDownloadStatePreparing:
-            case PLVVodDownloadStatePreparingTask:
-            case PLVVodDownloadStateReady:
-            case PLVVodDownloadStateStopping:
-            case PLVVodDownloadStateStopped:{
-                self.statusLable.text = @"等待中";
-                self.startDownload.hidden = NO;
-                self.progressView.hidden = YES;
+    if (![NSThread isMainThread]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self updateDownloadState:downloadState];
+        });
+        return;
+    }
 
-            } break;
-            case PLVVodDownloadStateRunning:{
-                self.statusLable.text = @"下载中";
-                self.startDownload.hidden = YES;
-                self.progressView.hidden = NO;
+    switch (downloadState) {
+        case PLVVodDownloadStatePreparing:
+        case PLVVodDownloadStatePreparingTask:
+        case PLVVodDownloadStateReady:
+        case PLVVodDownloadStateStopping:
+        case PLVVodDownloadStateStopped:{
+            self.statusLable.text = @"等待中";
+            self.startDownload.hidden = NO;
+            self.progressView.hidden = YES;
 
-            } break;
-            case PLVVodDownloadStateSuccess:{
-                self.statusLable.text = @"已下载";
-                self.startDownload.hidden = NO;
-                self.progressView.hidden = YES;
+        } break;
+        case PLVVodDownloadStateRunning:{
+            self.statusLable.text = @"下载中";
+            self.startDownload.hidden = YES;
+            self.progressView.hidden = NO;
 
-            } break;
-            case PLVVodDownloadStateFailed:{
-                self.statusLable.text = @"下载失败";
-                self.startDownload.hidden = NO;
-                self.progressView.hidden = YES;
+        } break;
+        case PLVVodDownloadStateSuccess:{
+            self.statusLable.text = @"已下载";
+            self.startDownload.hidden = NO;
+            self.progressView.hidden = YES;
 
-            } break;
-        }
-    });
+        } break;
+        case PLVVodDownloadStateFailed:{
+            self.statusLable.text = @"下载失败";
+            self.startDownload.hidden = NO;
+            self.progressView.hidden = YES;
+
+        } break;
+    }
+}
+
+- (void)updateWithDownloadInfo:(PLVDownloadInfo *)downloadInfo{
+    [self.progressView setProgress:downloadInfo.progress];
+    [self updateDownloadState:downloadInfo.state];
 }
 
 - (void)resetProgressView{
+    [self.progressView setProgress:0];
     self.statusLable.text = @"下载";
     self.startDownload.hidden = NO;
     self.progressView.hidden = YES;

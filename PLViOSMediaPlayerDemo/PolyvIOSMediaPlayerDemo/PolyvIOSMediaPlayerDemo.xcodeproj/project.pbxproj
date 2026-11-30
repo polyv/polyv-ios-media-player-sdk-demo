@@ -16,6 +16,8 @@
 		041A4D9E2AB2B87D00E62202 /* PLVShortVideoMediaPlayerSkinContainer.m in Sources */ = {isa = PBXBuildFile; fileRef = 041A4D9D2AB2B87D00E62202 /* PLVShortVideoMediaPlayerSkinContainer.m */; };
 		0430B5532B510D6E00A1862E /* PLVMediaPlayerSkinLoadingView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0430B5522B510D6E00A1862E /* PLVMediaPlayerSkinLoadingView.m */; };
 		0434EE442AB85394008A4DB1 /* PLVMediaPlayerState.m in Sources */ = {isa = PBXBuildFile; fileRef = 0434EE432AB85394008A4DB1 /* PLVMediaPlayerState.m */; };
+		04A1B2C32F70000100000001 /* PLVMediaPlayerStepSeekController.m in Sources */ = {isa = PBXBuildFile; fileRef = 04A1B2C32F70000300000003 /* PLVMediaPlayerStepSeekController.m */; };
+		04A1B2C32F70000400000004 /* PLVMediaPlayerStepSeekView.m in Sources */ = {isa = PBXBuildFile; fileRef = 04A1B2C32F70000600000006 /* PLVMediaPlayerStepSeekView.m */; };
 		0437D2C42AA5F1D900AED404 /* PLVVodMediaFeedItemView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0437D2BF2AA5F1D900AED404 /* PLVVodMediaFeedItemView.m */; };
 		0437D2C52AA5F1D900AED404 /* PLVVodMediaFeedView.m in Sources */ = {isa = PBXBuildFile; fileRef = 0437D2C32AA5F1D900AED404 /* PLVVodMediaFeedView.m */; };
 		0437D2C82AA5F21700AED404 /* PLVDemoVideoFeedViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 0437D2C72AA5F21700AED404 /* PLVDemoVideoFeedViewController.m */; };
@@ -134,6 +136,10 @@
 		0430B5522B510D6E00A1862E /* PLVMediaPlayerSkinLoadingView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PLVMediaPlayerSkinLoadingView.m; sourceTree = "<group>"; };
 		0434EE422AB85394008A4DB1 /* PLVMediaPlayerState.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PLVMediaPlayerState.h; sourceTree = "<group>"; };
 		0434EE432AB85394008A4DB1 /* PLVMediaPlayerState.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PLVMediaPlayerState.m; sourceTree = "<group>"; };
+		04A1B2C32F70000200000002 /* PLVMediaPlayerStepSeekController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PLVMediaPlayerStepSeekController.h; sourceTree = "<group>"; };
+		04A1B2C32F70000300000003 /* PLVMediaPlayerStepSeekController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PLVMediaPlayerStepSeekController.m; sourceTree = "<group>"; };
+		04A1B2C32F70000500000005 /* PLVMediaPlayerStepSeekView.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PLVMediaPlayerStepSeekView.h; sourceTree = "<group>"; };
+		04A1B2C32F70000600000006 /* PLVMediaPlayerStepSeekView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PLVMediaPlayerStepSeekView.m; sourceTree = "<group>"; };
 		0437D2BF2AA5F1D900AED404 /* PLVVodMediaFeedItemView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PLVVodMediaFeedItemView.m; sourceTree = "<group>"; };
 		0437D2C02AA5F1D900AED404 /* PLVVodMediaFeedView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PLVVodMediaFeedView.h; sourceTree = "<group>"; };
 		0437D2C12AA5F1D900AED404 /* PLVVodMediaFeedItemView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PLVVodMediaFeedItemView.h; sourceTree = "<group>"; };
@@ -461,6 +467,8 @@
 			children = (
 				0434EE422AB85394008A4DB1 /* PLVMediaPlayerState.h */,
 				0434EE432AB85394008A4DB1 /* PLVMediaPlayerState.m */,
+				04A1B2C32F70000200000002 /* PLVMediaPlayerStepSeekController.h */,
+				04A1B2C32F70000300000003 /* PLVMediaPlayerStepSeekController.m */,
 				04E006F02B91DACE00CA3D3E /* PLVMediaPlayerConst.h */,
 				043A60762C6C9DF200C00576 /* PLVMediaPlayerSubtitleConfigModel.h */,
 				043A60772C6C9DF200C00576 /* PLVMediaPlayerSubtitleConfigModel.m */,
@@ -726,6 +734,7 @@
 				040CBF162A8F47CA00AD215A /* ProgressLabel */,
 				040CBEF12A8F47CA00AD215A /* BrightnessView */,
 				04B0C0132B1830C50007E5BA /* FastForwardView */,
+				04A1B2C32F70000700000007 /* StepSeekView */,
 				04B0C0152B1830F90007E5BA /* LoopPlayView */,
 				04B0C0142B1830DB0007E5BA /* LockScreenView */,
 			);
@@ -784,6 +793,15 @@
 				04F3B9802AD29CC40047BE42 /* PLVMediaPlayerSkinFastForwardView.m */,
 			);
 			path = FastForwardView;
+			sourceTree = "<group>";
+		};
+		04A1B2C32F70000700000007 /* StepSeekView */ = {
+			isa = PBXGroup;
+			children = (
+				04A1B2C32F70000500000005 /* PLVMediaPlayerStepSeekView.h */,
+				04A1B2C32F70000600000006 /* PLVMediaPlayerStepSeekView.m */,
+			);
+			path = StepSeekView;
 			sourceTree = "<group>";
 		};
 		04B0C0142B1830DB0007E5BA /* LockScreenView */ = {
@@ -1155,6 +1173,8 @@
 				04B8A9DC2A9E239900F861AC /* PLVShortVideoMediaAreaVC.m in Sources */,
 				046A34EB2AAEAA5900933D64 /* PLVMediaPlayerSkinPlaybackRateView.m in Sources */,
 				0434EE442AB85394008A4DB1 /* PLVMediaPlayerState.m in Sources */,
+				04A1B2C32F70000100000001 /* PLVMediaPlayerStepSeekController.m in Sources */,
+				04A1B2C32F70000400000004 /* PLVMediaPlayerStepSeekView.m in Sources */,
 				04B8A9E52A9F249A00F861AC /* PLVMediaAreaPortraitHalfSkinView.m in Sources */,
 				04880EE82EE28B3D00EAFB97 /* PLVVodMediaVideoListView.m in Sources */,
 				04880EE92EE28B3D00EAFB97 /* PLVVodMediaVideoListVM.m in Sources */,
@@ -1306,7 +1326,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -1358,7 +1378,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 11.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -1381,11 +1401,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "POLYV 播放器";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1416,11 +1435,10 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "POLYV 播放器";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UIMainStoryboardFile = Main;
 				INFOPLIST_KEY_UIStatusBarStyle = UIStatusBarStyleLightContent;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 12.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

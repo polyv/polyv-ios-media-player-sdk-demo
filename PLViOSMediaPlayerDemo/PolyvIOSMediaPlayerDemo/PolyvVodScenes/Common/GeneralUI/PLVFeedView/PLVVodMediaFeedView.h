@@ -31,6 +31,10 @@ NS_ASSUME_NONNULL_BEGIN
 // 初始化默认激活的视图
 - (void)initActiveFeedItemView;
 
+// 全屏期间保留当前页，退出后用竖屏布局恢复分页位置。
+- (void)pinPageForFullscreenAtIndexPath:(NSIndexPath *)indexPath;
+- (void)restorePinnedPage;
+
 // 视图销毁前应及时调用clear方法，防止触发数据自动加载机制
 - (void)clear;
 

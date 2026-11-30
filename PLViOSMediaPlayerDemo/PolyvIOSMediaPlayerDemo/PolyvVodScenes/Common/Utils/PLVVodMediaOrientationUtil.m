@@ -6,12 +6,23 @@
 //
 
 #import "PLVVodMediaOrientationUtil.h"
+#import <PolyvMediaPlayerSDK/PolyvMediaPlayerSDK.h>
 #import <sys/utsname.h>
 
 @implementation PLVVodMediaOrientationUtil
 
-+ (Boolean)isLandscape {
-    return [UIScreen mainScreen].bounds.size.width > [UIScreen mainScreen].bounds.size.height;
++ (BOOL)isLandscapeInView:(UIView *)view {
+    UIWindowScene *windowScene = view.window.windowScene;
+    UIInterfaceOrientation orientation;
+    if (@available(iOS 26.0, *)) {
+        orientation = windowScene.effectiveGeometry.interfaceOrientation;
+    } else {
+        orientation = windowScene.interfaceOrientation;
+    }
+    if (orientation != UIInterfaceOrientationUnknown) {
+        return UIInterfaceOrientationIsLandscape(orientation);
+    }
+    return CGRectGetWidth(view.bounds) > CGRectGetHeight(view.bounds);
 }
 
 + (void)changeUIOrientation:(UIDeviceOrientation)orientation {
@@ -27,8 +38,7 @@
         } else {
             mask = UIInterfaceOrientationMaskPortrait;
         }
-        NSArray *array = [[[UIApplication sharedApplication] connectedScenes] allObjects];
-        UIWindowScene *windowScene = (UIWindowScene *)array.firstObject;
+        UIWindowScene *windowScene = currentVC.viewIfLoaded.window.windowScene ?: [PLVVodMediaFdUtil getFirstUIWindowFormUIApplication].windowScene;
         Class UIWindowSceneGeometryPreferencesIOSClass = NSClassFromString(@"UIWindowSceneGeometryPreferencesIOS");
         id geometryPreferences = [[UIWindowSceneGeometryPreferencesIOSClass alloc] init];
         if (geometryPreferences) {
@@ -64,7 +74,7 @@
 }
 
 + (UIViewController *)getCurrentViewController{
-    UIViewController* currentViewController = [UIApplication sharedApplication].keyWindow.rootViewController;
+    UIViewController* currentViewController = [PLVVodMediaFdUtil getFirstUIWindowFormUIApplication].rootViewController;
     BOOL runLoopFind = YES;
     while (runLoopFind) {
         if (currentViewController.presentedViewController) {

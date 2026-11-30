@@ -94,36 +94,26 @@ PLVShortVideoMediaAreaVCDelegate
 }
 
 - (void)updateUI {
-    UIEdgeInsets safeInset;
-    if (@available(iOS 11.0, *)) {
-        safeInset = self.view.safeAreaInsets;
+    PLVShortVideoMediaAreaVC *item = self.currentFeedItemView;
+    if ([PLVVodMediaOrientationUtil isLandscapeInView:self.view]) {
+        if (item.isActive && item.mediaPlayerState.ratio > 1) {
+            NSIndexPath *indexPath = [NSIndexPath indexPathForItem:item.feedData.index inSection:0];
+            [self.feedView pinPageForFullscreenAtIndexPath:indexPath];
+            [item adaptUIForLandscape];
+        }
+        return;
     }
-    
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
-    if (isLandscape){ // 横向-全屏
-        if (@available(iOS 26.0, *)){
-            // iOS 26: 系统可能不会自动触发布局更新，需要手动调用
-            [self.currentFeedItemView adaptUIForLandscape];
-        }
-        else if (@available(iOS 14.0, *)){
-            // iOS 14-17: 系统函数调用，子控件自动更新布局
-            // 部分设备需要手动调用
-            if ([PLVVodMediaOrientationUtil isIPhone8Plus]){
-                [self.currentFeedItemView adaptUIForLandscape];
-            }
-        }
-        else{
-            // iOS 14以下: 系统函数不自动调用，手动更新，feed流当前活动视图横屏适配
-            [self.currentFeedItemView adaptUIForLandscape];
-        }
-    } else { // 竖向-全屏
-        CGRect rect = CGRectMake(0, safeInset.top, self.view.bounds.size.width, self.view.bounds.size.height - safeInset.top -safeInset.bottom);
-        if (CGRectEqualToRect(rect, self.feedView.frame)) {
-            // 大小没变化，不需要重复设置
-        } else {
-            self.feedView.frame = rect;
-        }
+
+    UIEdgeInsets insets = self.view.safeAreaInsets;
+    UIWindow *window = self.view.window;
+    if (self.hidesBottomBarWhenPushed && window) {
+        // The pushed feed hides the tab bar, but its safe area can still include it on entry.
+        CGRect windowSafeArea = [self.view convertRect:window.safeAreaLayoutGuide.layoutFrame fromView:window];
+        insets.bottom = MAX(0, CGRectGetMaxY(self.view.bounds) - CGRectGetMaxY(windowSafeArea));
     }
+    self.feedView.frame = UIEdgeInsetsInsetRect(self.view.bounds, insets);
+    [self.feedView restorePinnedPage];
+    [item adaptUIForLandscape];
 }
 
 - (void)leaveFeedVC{

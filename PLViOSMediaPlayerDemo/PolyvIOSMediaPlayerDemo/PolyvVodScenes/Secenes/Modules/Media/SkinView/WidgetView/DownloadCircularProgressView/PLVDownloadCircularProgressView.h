@@ -34,6 +34,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// 更新下载状态
 - (void)updateDownloadState:(PLVVodDownloadState )downloadState;
 
+/// 在主线程同步更新下载状态和进度
+- (void)updateWithDownloadInfo:(PLVDownloadInfo *)downloadInfo;
+
 /// 重置 恢复默认状态
 - (void)resetProgressView;
 

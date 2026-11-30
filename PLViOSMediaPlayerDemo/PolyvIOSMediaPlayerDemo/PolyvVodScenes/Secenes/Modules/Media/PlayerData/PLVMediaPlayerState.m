@@ -7,7 +7,30 @@
 
 #import "PLVMediaPlayerState.h"
 
+static BOOL _plvDefaultSeekButtonsEnabled = NO;
+static NSInteger _plvDefaultSeekStepSeconds = 15;
+
 @implementation PLVMediaPlayerState
+
++ (BOOL)defaultSeekButtonsEnabled {
+    return _plvDefaultSeekButtonsEnabled;
+}
+
++ (void)setDefaultSeekButtonsEnabled:(BOOL)defaultSeekButtonsEnabled {
+    _plvDefaultSeekButtonsEnabled = defaultSeekButtonsEnabled;
+}
+
++ (NSInteger)defaultSeekStepSeconds {
+    return _plvDefaultSeekStepSeconds;
+}
+
++ (void)setDefaultSeekStepSeconds:(NSInteger)defaultSeekStepSeconds {
+    _plvDefaultSeekStepSeconds = [self validSeekStepSeconds:defaultSeekStepSeconds];
+}
+
++ (NSInteger)validSeekStepSeconds:(NSInteger)seconds {
+    return (seconds >= 5 && seconds <= 60) ? seconds : 15;
+}
 
 - (instancetype)init{
     if (self = [super init]){
@@ -19,9 +42,17 @@
         _origPlayRate = _curPlayRate; // 原始倍速
         _qualityState = PLVMediaPlayerQualityStateDefault;
         _isChangingPlaySource = NO;
+        _seekButtonsEnabled = _plvDefaultSeekButtonsEnabled;
+        _seekStepSeconds = _plvDefaultSeekStepSeconds;
+        _isPlayerPrepared = NO;
+        _isAuxiliaryPlaying = NO;
     }
     
     return self;
+}
+
+- (void)setSeekStepSeconds:(NSInteger)seekStepSeconds {
+    _seekStepSeconds = [PLVMediaPlayerState validSeekStepSeconds:seekStepSeconds];
 }
 
 - (BOOL)isSupportWindowMode{

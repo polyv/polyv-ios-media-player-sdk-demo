@@ -20,7 +20,8 @@ typedef NS_ENUM(NSInteger, PLVMediaPlayerBaseSkinViewPanType) {
 
 @interface PLVMediaAreaBaseSkinView ()<
 PLVVodMediaProgressSliderDelegate,
-UIGestureRecognizerDelegate
+UIGestureRecognizerDelegate,
+PLVMediaPlayerStepSeekViewDelegate
 >
 
 @property (nonatomic, assign) PLVMediaAreaBaseSkinViewType skinViewType;
@@ -87,6 +88,7 @@ UIGestureRecognizerDelegate
     singleGestureRecognizer.numberOfTouchesRequired = 1;
     [singleGestureRecognizer addTarget:self action:@selector(tapGestureAction:)];
     self.tapGR = singleGestureRecognizer;
+    self.tapGR.delegate = self;
     [self addGestureRecognizer:self.tapGR];
     
     // 双击 手势识别
@@ -128,6 +130,7 @@ UIGestureRecognizerDelegate
     [controlsSuperview addSubview:self.durationLabel];
     [controlsSuperview addSubview:self.progressSlider];
     [controlsSuperview addSubview:self.progressPreviewView];
+    [controlsSuperview addSubview:self.stepSeekView];
     
     [controlsSuperview bringSubviewToFront:self.backButton];
 }
@@ -161,6 +164,7 @@ UIGestureRecognizerDelegate
 
 - (void)setPlayButtonWithPlaying:(BOOL)playing{
     self.playButton.selected = playing;
+    self.stepSeekView.playing = playing;
     if (self.playButton.selected) {
         [self.playButton setImage:[UIImage imageNamed:@"plv_skin_control_icon_pause"] forState:UIControlStateSelected | UIControlStateHighlighted];
     }else{
@@ -195,12 +199,13 @@ UIGestureRecognizerDelegate
         needUpdate = YES;
 //        [self setNeedsLayout];
     }
-    self.duration = [PLVVodMediaFdUtil secondsToTimeInterval:self.durationLabel.text];
+    self.duration = durationTime > 0 ? durationTime : [PLVVodMediaFdUtil secondsToTimeInterval:self.durationLabel.text];
     
     // 更新布局
     if (needUpdate) {
         [self refreshPlayTimesLabelFrame];
     }
+    [self refreshStepSeekViewVisibility];
 }
 
 - (void)setProgressLabelWithCurrentTime:(NSTimeInterval)currentTime durationTime:(NSTimeInterval)durationTime {
@@ -231,8 +236,36 @@ UIGestureRecognizerDelegate
 }
 
 - (void)autoHideSkinView {
+    [self autoHideSkinViewAfterDelay:2.5];
+}
+
+- (void)autoHideSkinViewAfterDelay:(NSTimeInterval)delay {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(controlsSwitchHideStatus) object:nil];
-    [self performSelector:@selector(controlsSwitchHideStatus) withObject:nil afterDelay:2.5];
+    [self performSelector:@selector(controlsSwitchHideStatus) withObject:nil afterDelay:delay];
+}
+
+- (void)layoutStepSeekView {
+    CGSize size = [PLVMediaPlayerStepSeekView preferredSize];
+    CGFloat viewWidth = CGRectGetWidth(self.bounds);
+    CGFloat viewHeight = CGRectGetHeight(self.bounds);
+    self.stepSeekView.frame = CGRectMake((viewWidth - size.width) / 2.0,
+                                         (viewHeight - size.height) / 2.0,
+                                         size.width,
+                                         size.height);
+}
+
+- (void)refreshStepSeekViewVisibility {
+    BOOL isDragging = self.progressSlider.sliderDragging || (self.panType == PLVBasePlayerSKinViewTyoeAdjusttProgress);
+    BOOL shouldShow = self.seekButtonsEnabled && !self.stepSeekSuppressed && !isDragging && (self.duration > 0);
+    self.stepSeekView.hidden = !shouldShow;
+    self.stepSeekView.alpha = self.isSkinShowing ? 1.0 : 0.0;
+}
+
+- (void)updateStepSeekDuration:(NSTimeInterval)duration {
+    if (duration > 0 && fabs(self.duration - duration) > 0.001) {
+        self.duration = duration;
+        [self refreshStepSeekViewVisibility];
+    }
 }
 
 + (BOOL)checkView:(UIView *)otherView canBeHandlerForTouchPoint:(CGPoint)point onSkinView:(PLVMediaAreaBaseSkinView *)skinView{
@@ -404,6 +437,30 @@ UIGestureRecognizerDelegate
     return _progressPreviewView;
 }
 
+- (PLVMediaPlayerStepSeekView *)stepSeekView {
+    if (!_stepSeekView) {
+        _stepSeekView = [[PLVMediaPlayerStepSeekView alloc] init];
+        _stepSeekView.delegate = self;
+        _stepSeekView.hidden = YES;
+    }
+    return _stepSeekView;
+}
+
+- (void)setSeekButtonsEnabled:(BOOL)seekButtonsEnabled {
+    _seekButtonsEnabled = seekButtonsEnabled;
+    [self refreshStepSeekViewVisibility];
+}
+
+- (void)setSeekStepSeconds:(NSInteger)seekStepSeconds {
+    _seekStepSeconds = (seekStepSeconds >= 5 && seekStepSeconds <= 60) ? seekStepSeconds : 15;
+    self.stepSeekView.stepSeconds = _seekStepSeconds;
+}
+
+- (void)setStepSeekSuppressed:(BOOL)stepSeekSuppressed {
+    _stepSeekSuppressed = stepSeekSuppressed;
+    [self refreshStepSeekViewVisibility];
+}
+
 - (void)setIsSkinShowing:(BOOL)skinShow{
     BOOL didChanged = (_isSkinShowing != skinShow);
     _isSkinShowing = skinShow;
@@ -420,6 +477,9 @@ UIGestureRecognizerDelegate
     self.currentPlaybackTime = 0;
     self.duration = 0;
     self.scrubTime = 0;
+    self.seekButtonsEnabled = NO;
+    self.seekStepSeconds = 15;
+    self.stepSeekSuppressed = YES;
 }
 
 #pragma mark 【Gesture Methods】
@@ -440,6 +500,10 @@ UIGestureRecognizerDelegate
             self.scrubTime = self.currentPlaybackTime;
             [self setProgressLabelWithCurrentTime:self.currentPlaybackTime durationTime:self.duration];
             [self showProgressView:YES];
+            [self refreshStepSeekViewVisibility];
+            if ([self.baseDelegate respondsToSelector:@selector(plvMediaAreaBaseSkinViewDidBeginManualSeek:)]) {
+                [self.baseDelegate plvMediaAreaBaseSkinViewDidBeginManualSeek:self];
+            }
         }
     } else if (gestureRecognizer.state == UIGestureRecognizerStateChanged
                || gestureRecognizer.state == UIGestureRecognizerStateEnded
@@ -475,7 +539,13 @@ UIGestureRecognizerDelegate
 
                     // 自动隐藏皮肤
                     self.panType = PLVBasePlayerSkinViewTypeAdjustDefault;
+                    [self refreshStepSeekViewVisibility];
                     [self autoHideSkinView];
+                } else if (gestureRecognizer.state == UIGestureRecognizerStateCancelled) {
+                    self.scrubTime = 0;
+                    [self showProgressView:NO];
+                    self.panType = PLVBasePlayerSkinViewTypeAdjustDefault;
+                    [self refreshStepSeekViewVisibility];
                 }
             }
             default:
@@ -540,8 +610,8 @@ UIGestureRecognizerDelegate
             [self controlsSwitchShowStatusWithAnimation:!self.isSkinShowing];
         }
     } else if (tapGR.numberOfTapsRequired == 1 && tapGR.numberOfTouchesRequired == 1) {
-        if (self.skinViewType == PLVMediaAreaBaseSkinViewType_Portrait_Full){
-            // 短视频皮肤 1)隐藏、显示播放按钮 2)模拟播放事件
+        if (self.skinViewType == PLVMediaAreaBaseSkinViewType_Portrait_Full && !self.seekButtonsEnabled){
+            // 短视频皮肤（未开启中央快进退布局） 1)隐藏、显示播放按钮 2)模拟播放事件
             [self playButtonAction:self.playButton];
 
         } else {
@@ -609,12 +679,13 @@ UIGestureRecognizerDelegate
 #pragma mark 【Delegate】
 - (void)PLVVodMediaProgressSlider:(PLVVodMediaProgressSlider *)progressSlider sliderDragEnd:(CGFloat)currentSliderProgress{
     self.progressPreviewView.hidden = YES;
+    [self refreshStepSeekViewVisibility];
     
     if ([self.baseDelegate respondsToSelector:@selector(plvMediaAreaBaseSkinView:sliderDragEnd:)]){
         [self.baseDelegate plvMediaAreaBaseSkinView:self sliderDragEnd:currentSliderProgress];
     }
-    // 竖屏全屏 一直显示皮肤
-    if (self.skinViewType != PLVMediaAreaBaseSkinViewType_Portrait_Full){
+    // 竖屏全屏（未开启中央快进退时）一直显示皮肤
+    if (self.skinViewType != PLVMediaAreaBaseSkinViewType_Portrait_Full || self.seekButtonsEnabled){
         [self autoHideSkinView];
     }
 }
@@ -624,13 +695,35 @@ UIGestureRecognizerDelegate
     NSTimeInterval progressTime = self.duration * currentSliderProgress;
     [self.progressPreviewView updateProgressTime:progressTime];
     self.progressPreviewView.hidden = NO;
+    [self refreshStepSeekViewVisibility];
+    if ([self.baseDelegate respondsToSelector:@selector(plvMediaAreaBaseSkinViewDidBeginManualSeek:)]) {
+        [self.baseDelegate plvMediaAreaBaseSkinViewDidBeginManualSeek:self];
+    }
+}
+
+#pragma mark 【PLVMediaPlayerStepSeekViewDelegate】
+- (void)mediaPlayerStepSeekView:(PLVMediaPlayerStepSeekView *)stepSeekView didTapStepForward:(BOOL)forward {
+    if (!self.seekButtonsEnabled) {
+        return;
+    }
+    if ([self.baseDelegate respondsToSelector:@selector(plvMediaAreaBaseSkinView:stepSeekForward:)]) {
+        [self.baseDelegate plvMediaAreaBaseSkinView:self stepSeekForward:forward];
+    }
+    [self autoHideSkinViewAfterDelay:5.0];
+}
+
+- (void)mediaPlayerStepSeekView:(PLVMediaPlayerStepSeekView *)stepSeekView didTapPlayButton:(BOOL)wannaPlay {
+    if (self.baseDelegate && [self.baseDelegate respondsToSelector:@selector(plvMediaAreaBaseSkinViewPlayButtonClicked:wannaPlay:)]) {
+        [self.baseDelegate plvMediaAreaBaseSkinViewPlayButtonClicked:self wannaPlay:wannaPlay];
+    }
+    [self autoHideSkinViewAfterDelay:5.0];
 }
 
 #pragma mark 【UIGestureRecognizerDelegate】
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
     // Fix player exception pause when touch subview button
-    if ([NSStringFromClass([touch.view class]) isEqualToString:@"UIButton"]) {
+    if ([touch.view isKindOfClass:[UIButton class]] || [touch.view isDescendantOfView:self.stepSeekView]) {
         return NO;
     }
     return YES;

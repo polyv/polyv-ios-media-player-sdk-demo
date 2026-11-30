@@ -58,6 +58,15 @@ NS_ASSUME_NONNULL_BEGIN
 // 设置知识清单数据
 - (void)setKnowledgeModel:(PLVMediaKnowledgeModel *)knowledgeModel;
 
+// 是否开启中央快进退布局，默认关闭
+- (void)setSeekButtonsEnabled:(BOOL)enabled;
+
+// 设置快进、快退步长（秒），范围 5–60，越界回落到 15
+- (void)setSeekStepSeconds:(NSInteger)seconds;
+
+// 触发一次步进快进或快退（仅定位，不改变播放/暂停状态）
+- (void)seekByStepForward:(BOOL)forward;
+
 @end
 
 @protocol PLVVodMediaAreaVCDelegate <NSObject>

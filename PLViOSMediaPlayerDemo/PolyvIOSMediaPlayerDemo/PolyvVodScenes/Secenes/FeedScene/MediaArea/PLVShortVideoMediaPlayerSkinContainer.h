@@ -58,6 +58,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param doubleSubtitle YES  双语字幕 NO 单语字幕
 - (void)updateSubtitleViewUIWithDouble:(BOOL)doubleSubtitle;
 
+/// 刷新中央快进退布局配置与显隐状态
+- (void)refreshStepSeekUI;
+
 @end
 
 @protocol PLVShortVideoMediaPlayerSkinContainerDelegate <NSObject>
@@ -100,6 +103,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 横屏 - 开始下载
 - (void)mediaPlayerSkinContainerView_StartDownload:(PLVShortVideoMediaPlayerSkinContainer *)skinContainer;
+
+@optional
+/// 中央快进/快退按钮点击
+- (void)mediaPlayerSkinContainer_StepSeek:(PLVShortVideoMediaPlayerSkinContainer *)skinContainer forward:(BOOL)forward;
+
+/// 手动拖动进度条或滑动进度面板开始
+- (void)mediaPlayerSkinContainer_DidBeginManualSeek:(PLVShortVideoMediaPlayerSkinContainer *)skinContainer;
 @end
 
 NS_ASSUME_NONNULL_END

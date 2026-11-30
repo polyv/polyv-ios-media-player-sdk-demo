@@ -87,7 +87,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 }
 
 - (void)updateUI {
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     if (isLandscape) { // 横向-全屏
         self.portraitHalfSkinView.hidden = YES;
@@ -306,6 +306,8 @@ PLVMediaPlayerDanmuSendViewDelegate
         
         // 弱网清晰度切换提示
         [self.definitionTipsView hide];
+        // 同步中央快进退布局配置与显隐
+        [self refreshStepSeekUI];
     });
 }
 
@@ -334,17 +336,19 @@ PLVMediaPlayerDanmuSendViewDelegate
     [self addSubview:self.loopPlayView];
     [self bringSubviewToFront:self.loopPlayView];
     [self.loopPlayView showMediaPlayerLoopPlayView];
+    [self refreshStepSeekUI];
     
     [self layoutIfNeeded];
 }
 
 - (void)hideLoopPlayUI{
     [self.loopPlayView hiddenView];
+    [self refreshStepSeekUI];
 }
 
 - (void)showDefinitionTipsView {
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.definitionTipsView showSwitchQualityWithModel:self.mediaPlayerState targetPoint:[self calculateDefinitionTipsViewPosition] abovePoint:[PLVVodMediaOrientationUtil isLandscape]];
+        [self.definitionTipsView showSwitchQualityWithModel:self.mediaPlayerState targetPoint:[self calculateDefinitionTipsViewPosition] abovePoint:[PLVVodMediaOrientationUtil isLandscapeInView:self]];
         [self layoutIfNeeded];
     });
 }
@@ -371,7 +375,7 @@ PLVMediaPlayerDanmuSendViewDelegate
         self.progressToastView.isShowned = YES;
         [self addSubview:self.progressToastView];
         self.progressToastView.frame = self.bounds;
-        if ([PLVVodMediaOrientationUtil isLandscape]){
+        if ([PLVVodMediaOrientationUtil isLandscapeInView:self]){
             [self insertSubview:self.progressToastView belowSubview:self.landscapeFullSkinView];
         }
         else{
@@ -411,6 +415,29 @@ PLVMediaPlayerDanmuSendViewDelegate
     [self.landscapeFullSkinView updateScaleResetButton:show];
 }
 
+- (void)refreshStepSeekUI {
+    BOOL enabled = self.mediaPlayerState ? self.mediaPlayerState.seekButtonsEnabled : NO;
+    NSInteger stepSeconds = self.mediaPlayerState ? self.mediaPlayerState.seekStepSeconds : 15;
+    BOOL loopVisible = (_loopPlayView && _loopPlayView.superview != nil && !_loopPlayView.hidden);
+    BOOL fastForwardVisible = (_fastForwardView && _fastForwardView.superview != nil && !_fastForwardView.hidden);
+    BOOL suppressed = (!self.mediaPlayerState
+                       || !self.mediaPlayerState.isPlayerPrepared
+                       || self.mediaPlayerState.isLocking
+                       || self.mediaPlayerState.isAuxiliaryPlaying
+                       || loopVisible
+                       || fastForwardVisible);
+
+    self.portraitHalfSkinView.seekStepSeconds = stepSeconds;
+    self.portraitHalfSkinView.seekButtonsEnabled = enabled;
+    self.portraitHalfSkinView.stepSeekSuppressed = suppressed;
+    [self.portraitHalfSkinView updateStepSeekDuration:self.mediaPlayerState.duration];
+
+    self.landscapeFullSkinView.seekStepSeconds = stepSeconds;
+    self.landscapeFullSkinView.seekButtonsEnabled = enabled;
+    self.landscapeFullSkinView.stepSeekSuppressed = suppressed;
+    [self.landscapeFullSkinView updateStepSeekDuration:self.mediaPlayerState.duration];
+}
+
 /// 横屏模式 - 字幕设置界面
 - (void)showLandscapeSubtitleSetView{
     [self addSubview:self.landscapeSubtitleSetView];
@@ -424,7 +451,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 #pragma mark 【Private Method】
 
 - (CGPoint)calculateDefinitionTipsViewPosition {
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     if (isLandscape) {
@@ -437,7 +464,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 }
 
 - (CGPoint)calculateProgressToastViewPosition{
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     if (isLandscape) {
@@ -450,7 +477,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 }
 
 - (CGPoint)calculateSubtitleSubviewPosition{
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     // 固定显示在底部
@@ -540,6 +567,7 @@ PLVMediaPlayerDanmuSendViewDelegate
     [self addSubview:self.fastForwardView];
     [self bringSubviewToFront:self.fastForwardView];
     [self.fastForwardView show];
+    [self refreshStepSeekUI];
     // 更新播放速度
     if (self.mediaPlayerState.curPlayRate == 2.0) return;
     
@@ -552,9 +580,24 @@ PLVMediaPlayerDanmuSendViewDelegate
 - (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView longPressGestureEnd:(UILongPressGestureRecognizer *)gesture{
     //
     [self.fastForwardView hide];
+    [self refreshStepSeekUI];
     // 还原播放速率
     self.mediaPlayerState.curPlayRate = self.mediaPlayerState.origPlayRate;
     [self mediaPlayerSkinPlaybackRateView_SwitchPlayRate:self.mediaPlayerState.curPlayRate];
+}
+
+/// 中央快进/快退按钮点击 回调方法
+- (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView stepSeekForward:(BOOL)forward {
+    if (self.containerDelegate && [self.containerDelegate respondsToSelector:@selector(mediaPlayerSkinContainerView_StepSeek:forward:)]) {
+        [self.containerDelegate mediaPlayerSkinContainerView_StepSeek:self forward:forward];
+    }
+}
+
+/// 手动拖动进度条或滑动进度面板开始 回调方法
+- (void)plvMediaAreaBaseSkinViewDidBeginManualSeek:(PLVMediaAreaBaseSkinView *)skinView {
+    if (self.containerDelegate && [self.containerDelegate respondsToSelector:@selector(mediaPlayerSkinContainerView_DidBeginManualSeek:)]) {
+        [self.containerDelegate mediaPlayerSkinContainerView_DidBeginManualSeek:self];
+    }
 }
 
 /// 播放器皮肤 显示、隐藏回调
@@ -573,6 +616,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 - (void)mediaAreaLandscapeFullSkinView_LockSceenEvent:(PLVMediaAreaLandscapeFullSkinView *)fullSkinView{
     // 显示锁屏状态
     self.mediaPlayerState.isLocking = YES;
+    [self refreshStepSeekUI];
     [self addSubview:self.lockScreenView];
     [self bringSubviewToFront:self.lockScreenView];
     
@@ -698,6 +742,7 @@ PLVMediaPlayerDanmuSendViewDelegate
 /// 锁屏 按钮事件 回调方法
 - (void)mediaPlayerSkinLockScreenView_unlockScreenEvent:(PLVMediaPlayerSkinLockScreenView *)lockScreenView{
     self.mediaPlayerState.isLocking = NO;
+    [self refreshStepSeekUI];
     [self.lockScreenView removeFromSuperview];
     
     [PLVVodMediaOrientationUtil setNeedsUpdateOfSupportedInterfaceOrientations];

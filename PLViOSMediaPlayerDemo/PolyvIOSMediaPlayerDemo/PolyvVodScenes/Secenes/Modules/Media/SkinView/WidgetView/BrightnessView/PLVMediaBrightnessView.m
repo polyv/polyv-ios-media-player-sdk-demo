@@ -7,6 +7,7 @@
 //
 
 #import "PLVMediaBrightnessView.h"
+#import <PolyvMediaPlayerSDK/PolyvMediaPlayerSDK.h>
 
 #define BrightnessViewWidth     155.0
 #define BrightnessViewHeight    155.0
@@ -133,8 +134,12 @@
 #pragma mark - observe & update brightness
 - (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
     if (!self.addedInSubview) {
+        UIWindow *window = [PLVVodMediaFdUtil getFirstUIWindowFormUIApplication];
+        if (!window) {
+            return;
+        }
         self.addedInSubview = YES;
-        [[UIApplication sharedApplication].keyWindow addSubview:self];
+        [window addSubview:self];
         
         self.frame = CGRectMake(0, 0, BrightnessViewWidth, BrightnessViewHeight);
         [self setSelfCenter];

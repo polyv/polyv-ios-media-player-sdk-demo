@@ -57,6 +57,23 @@ typedef NS_ENUM(NSInteger) {
 @property (nonatomic, assign) BOOL isOffPlayMode; // 离线播放模式 隐藏下载按钮 默认NO
 @property (nonatomic, assign) BOOL firstFrameRendered; // 首帧是否已渲染，从播放器同步，用于控制小窗按钮显示
 
+/// 全局默认是否开启中央快进退布局，默认 NO。在播放器初始化前配置，适用于长视频与短视频。
+@property (class, nonatomic, assign) BOOL defaultSeekButtonsEnabled;
+/// 全局默认快进、快退步长，单位秒。范围 5–60，越界回落到 15，默认 15。
+@property (class, nonatomic, assign) NSInteger defaultSeekStepSeconds;
+
+/// 是否开启中央快进退布局，默认读取 defaultSeekButtonsEnabled（默认 NO）
+@property (nonatomic, assign) BOOL seekButtonsEnabled;
+/// 快进、快退步长，单位秒。范围 5–60，越界回落到 15，默认读取 defaultSeekStepSeconds（默认 15）
+@property (nonatomic, assign) NSInteger seekStepSeconds;
+/// 播放器是否已准备就绪，用于控制中央快进退布局显示
+@property (nonatomic, assign) BOOL isPlayerPrepared;
+/// 当前是否正在播放广告或片头，用于控制中央快进退布局显示
+@property (nonatomic, assign) BOOL isAuxiliaryPlaying;
+
+/// 规范化快进退步长：5–60 秒返回原值，越界回落到 15 秒
++ (NSInteger)validSeekStepSeconds:(NSInteger)seconds;
+
 @end
 
 NS_ASSUME_NONNULL_END

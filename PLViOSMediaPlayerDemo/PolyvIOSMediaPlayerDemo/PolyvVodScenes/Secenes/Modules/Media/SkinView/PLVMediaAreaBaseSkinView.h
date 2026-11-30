@@ -9,6 +9,7 @@
 
 #import "PLVVodMediaProgressSlider.h"
 #import "PLVMediaProgressPreviewView.h"
+#import "PLVMediaPlayerStepSeekView.h"
 
 #ifndef NormalPlayerViewScale
 #define NormalPlayerViewScale (9.0 / 16.0)
@@ -52,6 +53,14 @@ typedef NS_ENUM(NSUInteger, PLVMediaAreaBaseSkinViewType) {
 @property (nonatomic, strong) UILabel * durationLabel;     // 视频总时 文本框
 @property (nonatomic, strong) PLVVodMediaProgressSlider * progressSlider; // 播放进度条
 @property (nonatomic, strong) PLVMediaProgressPreviewView *progressPreviewView; // 调整视频播放进度时 的预览视图，包括 时间预览文本框 和 视频预览图片
+@property (nonatomic, strong) PLVMediaPlayerStepSeekView *stepSeekView; // 中央快进退与播放暂停布局（默认隐藏）
+
+/// 是否开启中央快进退布局，默认 NO
+@property (nonatomic, assign) BOOL seekButtonsEnabled;
+/// 快进退步长（秒，5–60，越界回落 15），默认 15
+@property (nonatomic, assign) NSInteger seekStepSeconds;
+/// 是否因外部状态（锁屏/浮层/播完/广告/未就绪/长按倍速等）临时抑制中央快进退布局显示
+@property (nonatomic, assign) BOOL stepSeekSuppressed;
 
 // 手势识别
 @property (nonatomic, strong) UIPanGestureRecognizer * panGR;       // 拖拽 手势识别
@@ -89,6 +98,18 @@ typedef NS_ENUM(NSUInteger, PLVMediaAreaBaseSkinViewType) {
 
 /// 2.5秒后自动隐藏皮肤
 - (void)autoHideSkinView;
+
+/// 指定延迟后自动隐藏皮肤
+- (void)autoHideSkinViewAfterDelay:(NSTimeInterval)delay;
+
+/// 刷新中央快进退布局位置
+- (void)layoutStepSeekView;
+
+/// 刷新中央快进退布局显隐
+- (void)refreshStepSeekViewVisibility;
+
+/// 同步视频总时长（用于在未触发进度回调前即满足中央快进退显示条件）
+- (void)updateStepSeekDuration:(NSTimeInterval)duration;
 
 /// 工具方法 (与 PLVLCBasePlayerSkinView 类本身没有逻辑关联，仅业务上相关)
 + (BOOL)checkView:(UIView *)otherView canBeHandlerForTouchPoint:(CGPoint)point onSkinView:(nonnull PLVMediaAreaBaseSkinView *)skinView;
@@ -136,6 +157,12 @@ typedef NS_ENUM(NSUInteger, PLVMediaAreaBaseSkinViewType) {
 
 /// 长按结束 手势事件 回调方法
 - (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView longPressGestureEnd:(UILongPressGestureRecognizer *)gesture;
+
+/// 中央快进/快退按钮点击 回调方法
+- (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView stepSeekForward:(BOOL)forward;
+
+/// 手动拖动进度条或左右滑动进度面板开始 回调方法（用于清理待提交的步进定位）
+- (void)plvMediaAreaBaseSkinViewDidBeginManualSeek:(PLVMediaAreaBaseSkinView *)skinView;
 
 @end
 

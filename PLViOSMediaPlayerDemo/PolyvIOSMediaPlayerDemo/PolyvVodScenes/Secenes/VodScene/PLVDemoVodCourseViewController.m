@@ -240,7 +240,7 @@ PLVVodMediaVideoListViewDelegate
 
 /// 更新 播放器皮肤 —— 触发 竖向-半屏皮肤 和 横向-全屏皮肤 的切换
 - (void)updateUIForOrientation{
-    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isFullScreen = [PLVVodMediaOrientationUtil isLandscapeInView:self.view];
     if (isFullScreen){ // 横向-全屏
         self.vodMediaAreaVC.view.frame = CGRectMake(0, 0, self.view.bounds.size.width, self.view.bounds.size.height);
         self.videoListView.hidden = YES;
@@ -418,13 +418,15 @@ PLVVodMediaVideoListViewDelegate
         }
     }
     else{
+        PLVVodMediaQuality quality = self.vodMediaAreaVC.mediaPlayerState.curQualityLevel;
         __weak typeof(self) weakSelf = self;
-        // 调用可以缓存video 数据的方法
         [PLVVodMediaVideo requestVideoPriorityCacheWithVid:self.vid completion:^(PLVVodMediaVideo *video, NSError *error) {
-            // 添加下载任务
-            PLVDownloadInfo *downloadItem = [[PLVDownloadMediaManager sharedManager] addVideoTask:video
-                                                                                     quality:weakSelf.vodMediaAreaVC.mediaPlayerState.curQualityLevel];
-            [weakSelf setDownloadEventWithItem:downloadItem];
+            PLVDownloadInfo *downloadItem = [[PLVDownloadMediaManager sharedManager] addVideoTask:video quality:quality];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if ([downloadItem.vid isEqualToString:weakSelf.vid]) {
+                    [weakSelf setDownloadEventWithItem:downloadItem];
+                }
+            });
         }];
     }
 }
@@ -432,13 +434,9 @@ PLVVodMediaVideoListViewDelegate
 - (void)initDownloadModule{
     PLVDownloadInfo *downloadItem = [[PLVDownloadMediaManager sharedManager] getDownloadInfo:self.vid
                                                                                fileType:PLVDownloadFileTypeVideo];
-    if (downloadItem){
+    if (downloadItem) {
         [self setDownloadEventWithItem:downloadItem];
-        // 更新一次下载状态
-        [self.skinOutMoreView.downloadProgressView updateDownloadState:downloadItem.state];
-        [self.vodMediaAreaVC.mediaSkinContainer.skinMoreView.downloadProgressView updateDownloadState:downloadItem.state];
-    }
-    else{
+    } else {
         [self.skinOutMoreView.downloadProgressView resetProgressView];
         [self.vodMediaAreaVC.mediaSkinContainer.skinMoreView.downloadProgressView resetProgressView];
     }
@@ -450,26 +448,28 @@ PLVVodMediaVideoListViewDelegate
 
 - (void)setDownloadEventWithItem:(PLVDownloadInfo *)downloadItem{
     __weak typeof(self) weakSelf = self;
-    downloadItem.stateDidChangeBlock = ^(PLVDownloadInfo *info) {
-        // 下载状态
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [weakSelf.skinOutMoreView.downloadProgressView updateDownloadState:info.state];
-            [weakSelf.vodMediaAreaVC.mediaSkinContainer.skinMoreView.downloadProgressView updateDownloadState:info.state];
-        });
+    void (^updateDownloadDisplay)(PLVDownloadInfo *) = ^(PLVDownloadInfo *info) {
+        dispatch_block_t update = ^{
+            __strong typeof(weakSelf) self = weakSelf;
+            if (![info.vid isEqualToString:self.vid]) {
+                return;
+            }
+            [self.skinOutMoreView.downloadProgressView updateWithDownloadInfo:info];
+            [self.vodMediaAreaVC.mediaSkinContainer.skinMoreView.downloadProgressView updateWithDownloadInfo:info];
+        };
+        if ([NSThread isMainThread]) {
+            update();
+        } else {
+            dispatch_async(dispatch_get_main_queue(), update);
+        }
     };
-    
-    downloadItem.progressDidChangeBlock = ^(PLVDownloadInfo *info) {
-        // 下载进度
-        dispatch_async(dispatch_get_main_queue(), ^{
-            [weakSelf.skinOutMoreView.downloadProgressView.progressView setProgress:info.progress];
-            [weakSelf.vodMediaAreaVC.mediaSkinContainer.skinMoreView.downloadProgressView.progressView setProgress:info.progress];
-        });
-    };
+    downloadItem.stateDidChangeBlock = updateDownloadDisplay;
+    downloadItem.progressDidChangeBlock = updateDownloadDisplay;
 }
 
 - (void)pushToDownloadCenter:(NSInteger )selectIndex{
     // 竖屏模式才跳转
-    if (![PLVVodMediaOrientationUtil isLandscape]){
+    if (![PLVVodMediaOrientationUtil isLandscapeInView:self.view]){
         PLVDownloadCenterViewController *center = [[PLVDownloadCenterViewController alloc] init];
         center.selectedIndex = selectIndex;
         [self.navigationController pushViewController:center animated:YES];

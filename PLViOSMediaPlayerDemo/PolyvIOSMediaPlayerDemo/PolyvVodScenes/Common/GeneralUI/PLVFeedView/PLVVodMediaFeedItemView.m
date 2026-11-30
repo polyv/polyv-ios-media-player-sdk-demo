@@ -29,6 +29,7 @@
     if (customContentView) {
         [self.contentView addSubview:customContentView];
         customContentView.frame = self.contentView.bounds;
+        customContentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     }
 }
 

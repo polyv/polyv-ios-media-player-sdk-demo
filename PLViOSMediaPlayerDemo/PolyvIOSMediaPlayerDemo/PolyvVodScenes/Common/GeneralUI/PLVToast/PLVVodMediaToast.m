@@ -6,6 +6,7 @@
 //
 
 #import "PLVVodMediaToast.h"
+#import <PolyvMediaPlayerSDK/PolyvMediaPlayerSDK.h>
 
 @class PLVVodMediaToastView;
 @interface PLVVodMediaToast ()
@@ -69,7 +70,10 @@
 
 -(void)show
 {
-    UIView *attachedView = [UIApplication sharedApplication].delegate.window;
+    UIView *attachedView = [PLVVodMediaFdUtil getFirstUIWindowFormUIApplication];
+    if (!attachedView) {
+        return;
+    }
     [attachedView addSubview:self];
     
     CGFloat msgWidth = [self.lblMessage.text boundingRectWithSize:CGSizeMake(1000, 25) options:NSStringDrawingUsesLineFragmentOrigin attributes:@{NSFontAttributeName:self.lblMessage.font} context:nil].size.width;

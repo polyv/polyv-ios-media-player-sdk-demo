@@ -77,7 +77,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 }
 
 - (void)updateUI{
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     if (isLandscape) { // 横向-全屏
         self.portraitFullSkinView.hidden = YES;
@@ -269,6 +269,8 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
         
         // 弱网清晰度切换提示
         [self.definitionTipsView hide];
+        // 同步中央快进退布局配置与显隐
+        [self refreshStepSeekUI];
     });
 }
 
@@ -306,7 +308,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
     dispatch_async(dispatch_get_main_queue(), ^{
         [self.definitionTipsView showSwitchQualityWithModel:self.mediaPlayerState
                                                 targetPoint:[self calculateDefinitionTipsViewPosition]
-                                                 abovePoint:[PLVVodMediaOrientationUtil isLandscape]];
+                                                 abovePoint:[PLVVodMediaOrientationUtil isLandscapeInView:self]];
         [self layoutIfNeeded];
     });
 }
@@ -317,7 +319,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 
         [self addSubview:self.progressToastView];
         self.progressToastView.frame = self.bounds;
-        if ([PLVVodMediaOrientationUtil isLandscape]){
+        if ([PLVVodMediaOrientationUtil isLandscapeInView:self]){
             [self insertSubview:self.progressToastView belowSubview:self.landscapeFullSkinView];
         }
         else{
@@ -349,6 +351,27 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
     [self.subtitleView freshUIWithDoubleSubtile:doubleSubtitle];
 }
 
+- (void)refreshStepSeekUI {
+    BOOL enabled = self.mediaPlayerState ? self.mediaPlayerState.seekButtonsEnabled : NO;
+    NSInteger stepSeconds = self.mediaPlayerState ? self.mediaPlayerState.seekStepSeconds : 15;
+    BOOL fastForwardVisible = (_fastForwardView && _fastForwardView.superview != nil && !_fastForwardView.hidden);
+    BOOL suppressed = (!self.mediaPlayerState
+                       || !self.mediaPlayerState.isPlayerPrepared
+                       || self.mediaPlayerState.isLocking
+                       || self.mediaPlayerState.isAuxiliaryPlaying
+                       || fastForwardVisible);
+
+    self.portraitFullSkinView.seekStepSeconds = stepSeconds;
+    self.portraitFullSkinView.seekButtonsEnabled = enabled;
+    self.portraitFullSkinView.stepSeekSuppressed = suppressed;
+    [self.portraitFullSkinView updateStepSeekDuration:self.mediaPlayerState.duration];
+
+    self.landscapeFullSkinView.seekStepSeconds = stepSeconds;
+    self.landscapeFullSkinView.seekButtonsEnabled = enabled;
+    self.landscapeFullSkinView.stepSeekSuppressed = suppressed;
+    [self.landscapeFullSkinView updateStepSeekDuration:self.mediaPlayerState.duration];
+}
+
 /// 横屏模式 - 字幕设置界面
 - (void)showLandscapeSubtitleSetView{
     [self addSubview:self.landscapeSubtitleSetView];
@@ -362,7 +385,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 #pragma mark 【Private Method】
 
 - (CGPoint)calculateDefinitionTipsViewPosition {
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     if (isLandscape) {
@@ -375,7 +398,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 }
 
 - (CGPoint)calculateProgressToastViewPosition{
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     if (isLandscape) {
@@ -388,7 +411,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 }
 
 - (CGPoint)calculateSubtitleSubviewPosition{
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     CGPoint targetPoint;
     if (isLandscape) {
@@ -487,6 +510,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
     [self addSubview:self.fastForwardView];
     [self bringSubviewToFront:self.fastForwardView];
     [self.fastForwardView show];
+    [self refreshStepSeekUI];
     // 更新播放速度
     if (self.mediaPlayerState.curPlayRate == 2.0) return;
     
@@ -499,9 +523,24 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 - (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView longPressGestureEnd:(UILongPressGestureRecognizer *)gesture{
     //
     [self.fastForwardView hide];
+    [self refreshStepSeekUI];
     // 还原播放速率
     self.mediaPlayerState.curPlayRate = self.mediaPlayerState.origPlayRate;
     [self mediaPlayerSkinPlaybackRateView_SwitchPlayRate:self.mediaPlayerState.curPlayRate];
+}
+
+/// 中央快进/快退按钮点击 回调方法
+- (void)plvMediaAreaBaseSkinView:(PLVMediaAreaBaseSkinView *)skinView stepSeekForward:(BOOL)forward {
+    if (self.containerDelegate && [self.containerDelegate respondsToSelector:@selector(mediaPlayerSkinContainer_StepSeek:forward:)]) {
+        [self.containerDelegate mediaPlayerSkinContainer_StepSeek:self forward:forward];
+    }
+}
+
+/// 手动拖动进度条或滑动进度面板开始 回调方法
+- (void)plvMediaAreaBaseSkinViewDidBeginManualSeek:(PLVMediaAreaBaseSkinView *)skinView {
+    if (self.containerDelegate && [self.containerDelegate respondsToSelector:@selector(mediaPlayerSkinContainer_DidBeginManualSeek:)]) {
+        [self.containerDelegate mediaPlayerSkinContainer_DidBeginManualSeek:self];
+    }
 }
 
 /// 播放器皮肤 显示、隐藏回调
@@ -519,6 +558,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 /// 锁屏 按钮事件 回调方法
 - (void)mediaAreaLandscapeFullSkinView_LockSceenEvent:(PLVMediaAreaLandscapeFullSkinView *)fullSkinView{
     self.mediaPlayerState.isLocking = YES;
+    [self refreshStepSeekUI];
     [self addSubview:self.lockScreenView];
     [self bringSubviewToFront:self.lockScreenView];
     
@@ -599,6 +639,7 @@ PLVMediaPlayerSkinLandscapeSubtitleSetViewDelegage
 /// 锁屏 按钮事件 回调方法
 - (void)mediaPlayerSkinLockScreenView_unlockScreenEvent:(PLVMediaPlayerSkinLockScreenView *)lockScreenView{
     self.mediaPlayerState.isLocking = NO;
+    [self refreshStepSeekUI];
     [self.lockScreenView removeFromSuperview];
     
     [PLVVodMediaOrientationUtil setNeedsUpdateOfSupportedInterfaceOrientations];

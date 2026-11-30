@@ -6,35 +6,13 @@
 //
 
 #import "AppDelegate.h"
-#import "PLVTabBarViewController.h"
-#import "PLVNavigationController.h"
-#import "PLVEntranceViewController.h"
 #import <PolyvMediaPlayerSDK/PolyvMediaPlayerSDK.h>
-
-@interface AppDelegate ()
-
-@property (nonatomic, strong) UITabBarController *tabbar;
-
-@end
 
 @implementation AppDelegate
 
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
-    // Override point for customization after application launch.
-
-    // tabbar 样式入口
-    self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
-    self.window.rootViewController = [[PLVTabBarViewController alloc] init];
-    self.window.backgroundColor = [UIColor whiteColor];
-    [self.window makeKeyAndVisible];
-
-    // 非tabbar 样式入口
-//    self.window = [[UIWindow alloc]initWithFrame:[UIScreen mainScreen].bounds];
-//    self.window.rootViewController = [[PLVNavigationController alloc] initWithRootViewController:[[PLVEntranceViewController alloc] init]];
-//    self.window.backgroundColor = [UIColor whiteColor];
-//    [self.window makeKeyAndVisible];
-
+    // 初始化播放器配置
     [self initMediaPlayerSDK];
     
     // 下载配置，无需下载功能可以屏蔽
@@ -91,22 +69,6 @@
 
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(UIWindow *)window{
     return  UIInterfaceOrientationMaskPortrait | UIInterfaceOrientationMaskLandscape;
-}
-
-- (void)applicationDidEnterBackground:(UIApplication *)application{
-}
-
-- (void)applicationWillResignActive:(UIApplication *)application{
-    
-}
-
-- (void)applicationDidBecomeActive:(UIApplication *)application{
-    NSLog(@"applicationDidBecomeActive");
-}
-
-- (void)applicationWillEnterForeground:(UIApplication *)application{
-    NSLog(@"applicationWillEnterForeground");
-
 }
 
 @end

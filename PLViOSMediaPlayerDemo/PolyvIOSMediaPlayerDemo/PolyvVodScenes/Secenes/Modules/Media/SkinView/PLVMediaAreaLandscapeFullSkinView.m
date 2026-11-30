@@ -34,6 +34,7 @@
 
 - (void)layoutSubviews{
     [self updateUI];
+    [self layoutStepSeekView];
 }
 
 #pragma mark 【UI setup & update】

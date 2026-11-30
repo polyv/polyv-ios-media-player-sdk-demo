@@ -79,6 +79,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// @param show 是否显示（当播放器缩放时显示，还原后隐藏）
 - (void)updateScaleResetButton:(BOOL)show;
 
+/// 刷新中央快进退布局配置与显隐状态
+- (void)refreshStepSeekUI;
+
 @end
 
 @protocol PLVVodMediaPlayerSkinContainerViewDelegate <NSObject>
@@ -133,6 +136,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// 横屏 - 还原屏幕缩放
 - (void)mediaPlayerSkinContainerView_ScaleResetButtonClick:(PLVVodMediaPlayerSkinContainerView *)skinContainer;
+
+@optional
+/// 中央快进/快退按钮点击
+- (void)mediaPlayerSkinContainerView_StepSeek:(PLVVodMediaPlayerSkinContainerView *)skinContainer forward:(BOOL)forward;
+
+/// 手动拖动进度条或滑动进度面板开始
+- (void)mediaPlayerSkinContainerView_DidBeginManualSeek:(PLVVodMediaPlayerSkinContainerView *)skinContainer;
 
 @end
 

@@ -59,7 +59,7 @@
 
 - (void)updateUI{
     self.backgroudImgView.frame = self.bounds;
-    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscape];
+    BOOL isLandscape = [PLVVodMediaOrientationUtil isLandscapeInView:self];
     
     if (isLandscape){ // 横向
         CGFloat leftPad = 220;

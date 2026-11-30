@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface PLVVodMediaOrientationUtil : NSObject
 
-+ (Boolean)isLandscape;
++ (BOOL)isLandscapeInView:(UIView *)view;
 
 + (void)changeUIOrientation:(UIDeviceOrientation)orientation;
 
